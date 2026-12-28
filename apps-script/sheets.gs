@@ -1,6 +1,7 @@
 // ===== Google Sheets сақтау қабаты =====
 var T_COLS = ['num', 'room', 'cat', 'title', 'desc', 'prio', 'status', 'authorName', 'assigneeName', 'created', 'updated', 'takenAt', 'doneAt', 'author', 'assignee', 'id'];
 var C_COLS = ['t', 'byName', 'role', 'text', 'sys', 'at', 'by', 'id'];
+var U_COLS = ['name', 'login', 'role', 'created', 'hash', 'salt', 'id'];
 var DATES = ['created', 'updated', 'takenAt', 'doneAt', 'at'], NUMS = ['num', 'sys'];
 
 function sheet_(name, cols) {
@@ -14,12 +15,14 @@ function sheet_(name, cols) {
 function tickets_() { return sheet_('Өтінімдер', T_COLS); }
 function comments_() { return sheet_('Талқылау', C_COLS); }
 
-/** Бірінші рет осыны іске қосыңыз: парақтар мен әкімші құпиясөзі дайындалады. */
+function users_() { return sheet_('Қызметкерлер', U_COLS); }
+
+/** Бірінші рет осыны іске қосыңыз: парақтар мен бірінші әкімшіні тіркеу коды дайындалады. */
 function setup() {
-  tickets_(); comments_();
+  tickets_(); comments_(); users_();
   var sh = sheet_('Баптау');
+  sh.getRange('A1').setValue('Бірінші жүйелік әкімшіні тіркеу коды (кемінде 8 таңба)');
   if (!sh.getRange('B1').getValue()) {
-    sh.getRange('A1').setValue('Әкімші құпиясөзі (кемінде 8 таңба)');
     sh.getRange('B1').setNumberFormat('@').setValue(Utilities.getUuid().replace(/-/g, '').slice(0, 10));
     sh.setColumnWidth(1, 280); sh.setColumnWidth(2, 180);
   }
@@ -65,6 +68,16 @@ function rowOf_(sh, cols, id) {
 var DB = {
   now: function () { return Date.now(); },
   uid: function () { return Utilities.getUuid().replace(/-/g, '').slice(0, 14); },
+  code: function () { return Utilities.getUuid().replace(/-/g, '').slice(0, 10).toUpperCase(); },
+  get: function (k) { return props_().getProperty(k); },
+  set: function (k, v) { if (v) props_().setProperty(k, v); else props_().deleteProperty(k); },
+  // Парақ әлі жоқ болса, оқу кезінде ашылмайды: қатар келген сұраулар бір-біріне кедергі жасамасын
+  users: function () { return SpreadsheetApp.getActive().getSheetByName('Қызметкерлер') ? rows_(users_(), U_COLS) : []; },
+  putUser: function (u) {
+    var sh = users_(), r = rowOf_(sh, U_COLS, u.id) || sh.getLastRow() + 1;
+    sh.getRange(r, 1, 1, U_COLS.length).setValues([toRow_(u, U_COLS)]);
+  },
+  removeUser: function (id) { var r = rowOf_(users_(), U_COLS, id); if (r) users_().deleteRow(r); },
   sign: function (s) {
     return Utilities.computeHmacSha256Signature(s, secret_(), Utilities.Charset.UTF_8)
       .map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
@@ -140,7 +153,7 @@ function doPost(e) {
   var req, res, lock = null;
   try {
     req = JSON.parse(e.postData.contents);
-    if (req.action !== 'list' && req.action !== 'enter') { lock = LockService.getScriptLock(); lock.waitLock(20000); }
+    if (['list', 'enter', 'login', 'staff'].indexOf(req.action) < 0) { lock = LockService.getScriptLock(); lock.waitLock(20000); }
     res = Core.handle(DB, req);
     if (lock) SpreadsheetApp.flush();
   } catch (x) { res = { ok: false, error: 'E_BUSY' }; }

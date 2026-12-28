@@ -17,7 +17,7 @@ test('Code.gs: setup, өтінім, талқылау, жою', () => {
   };
   const ctx = vm.createContext({
     Date, JSON, SpreadsheetApp: { flush() { }, getActive: () => ({ getSheetByName: n => sheets[n] || null, insertSheet: n => sheets[n] = mkSheet() }) },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty: (k, v) => props[k] = v }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty: (k, v) => props[k] = v, deleteProperty: k => { delete props[k]; } }) },
     Utilities: { Charset: {}, getUuid: () => crypto.randomUUID(), sleep() { }, computeHmacSha256Signature: (s, k) => [...crypto.createHmac('sha256', k).update(s).digest()].map(b => b > 127 ? b - 256 : b) },
     console: { error() { } }, UrlFetchApp: { fetch: (u, o) => { sent.push([u, JSON.parse(o.payload)]); const x = reply(u, JSON.parse(o.payload)); return { getContentText: () => JSON.stringify(x) }; } },
     LockService: { getScriptLock: () => ({ waitLock() { }, releaseLock() { } }) }, ContentService: { MimeType: {}, createTextOutput: t => ({ setMimeType: () => t }) }
@@ -26,7 +26,11 @@ test('Code.gs: setup, өтінім, талқылау, жою', () => {
   const post = r => { const x = JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(r) } })); A.ok(x.ok, x.error); return x.data; };
   ctx.setup();
   const pw = sheets['Баптау'].getRange('B1').getValue(); A.equal(pw.length, 10);
-  const t = post({ action: 'enter', name: 'Гүл Ахмет', role: 'teacher' }).token, a = post({ action: 'enter', name: 'Нұр Әбен', role: 'admin', password: pw }).token;
+  const t = post({ action: 'enter', name: 'Гүл Ахмет', role: 'teacher' }).token, reg = post({ action: 'register', name: 'Нұр Әбен', login: 'nur', password: '=1+1=2ab', code: pw });
+  A.equal(reg.me.role, 'admin'); const a = post({ action: 'login', login: 'nur', password: '=1+1=2ab' }).token;
+  const code = post({ action: 'invite', token: a }).invites[0].code; A.match(code, /^[0-9A-F]{10}$/);
+  const h = post({ action: 'register', name: 'Дана Төлеген', login: 'dana', password: 'password2', code }); A.equal(h.me.role, 'helper');
+  A.equal(sheets['Қызметкерлер'].getLastRow(), 3); A.equal(post({ action: 'fire', id: h.me.id, token: a }).users.length, 1); A.equal(sheets['Қызметкерлер'].getLastRow(), 2);
   let r = post({ action: 'create', token: t, room: '012', cat: 'pc', title: '=1+1', prio: 'low' });
   const k = r.tickets[0]; A.equal(k.room, '012'); A.equal(k.title, '=1+1'); A.equal(k.num, 1); A.ok(Math.abs(k.created - Date.now()) < 5000);
   post({ action: 'take', token: a, id: k.id, from: '' });
