@@ -90,6 +90,52 @@ var DB = {
   }
 };
 
+// ===== Telegram: жаңа өтінім техниктер тобына барады =====
+var SITE = 'https://beibit-zhan.github.io/service/';
+var TG_CATS = { proj: 'Проектор', pc: 'Компьютер', net: 'Wi‑Fi / желі', print: 'Принтер', board: 'Интерактивті тақта', sound: 'Дыбыс', other: 'Басқа' };
+var TG_PRIO = { low: '', mid: '🟠 Маңызды\n', high: '🔴 Шұғыл, сабақ үзіліп жатыр\n' };
+
+function conf_(cell) { return String(sheet_('Баптау').getRange(cell).getValue()).trim(); }
+function tg_(method, data) {
+  var r = UrlFetchApp.fetch('https://api.telegram.org/bot' + conf_('B2') + '/' + method,
+    { method: 'post', contentType: 'application/json', payload: JSON.stringify(data), muteHttpExceptions: true });
+  return JSON.parse(r.getContentText());
+}
+function send_(text) {
+  var chat = conf_('B3');
+  if (!conf_('B2') || !chat) return null;
+  var msg = { chat_id: chat, text: text, reply_markup: { inline_keyboard: [[{ text: 'Сайтты ашу', url: SITE }]] } };
+  var r = tg_('sendMessage', msg), moved = r.parameters && r.parameters.migrate_to_chat_id;
+  // Топ супертопқа айналса, Telegram оның нөмірін ауыстырады
+  if (moved) { msg.chat_id = String(moved); sheet_('Баптау').getRange('B3').setValue(msg.chat_id); r = tg_('sendMessage', msg); }
+  return r;
+}
+function notify_(t) {
+  try {
+    var r = send_('🔧 Жаңа өтінім №' + t.num + '\n' + TG_PRIO[t.prio] + '\n' + t.room + ' каб. · ' + TG_CATS[t.cat] + '\n' + t.title +
+      (t.desc ? '\n' + t.desc.slice(0, 500) : '') + '\n\nЖіберген: ' + t.authorName);
+    if (r && !r.ok) console.error('Telegram: ' + r.description);
+  } catch (x) { console.error('Telegram хабары жіберілмеді'); }
+}
+/** Бот кілтін «Баптау» парағының B2 ұяшығына жазып, ботты топқа қосқан соң іске қосыңыз. */
+function telegram() {
+  var sh = sheet_('Баптау');
+  sh.getRange('A2').setValue('Telegram бот кілті'); sh.getRange('A3').setValue('Telegram топ нөмірі (өзі толады)');
+  if (!conf_('B2')) throw new Error('«Баптау» парағының B2 ұяшығына бот кілтін жазыңыз');
+  if (!conf_('B3')) {
+    var u = tg_('getUpdates', {}), chat = null;
+    if (!u.ok) throw new Error('Telegram жауабы: ' + u.description);
+    u.result.forEach(function (x) {
+      var c = (x.message || x.my_chat_member || {}).chat;
+      if (c && c.type.indexOf('group') >= 0) chat = c;
+    });
+    if (!chat) throw new Error('Бот қосылған топ табылмады. Ботты топқа қосып, топқа /start деп жазыңыз да, қайта іске қосыңыз');
+    sh.getRange('B3').setValue(String(chat.id));
+  }
+  var r = send_('✅ Сервис-деск осы топқа қосылды. Жаңа өтінімдер осында келеді.');
+  if (!r.ok) throw new Error('Telegram жауабы: ' + r.description);
+}
+
 function doPost(e) {
   var req, res, lock = null;
   try {
@@ -99,6 +145,8 @@ function doPost(e) {
     if (lock) SpreadsheetApp.flush();
   } catch (x) { res = { ok: false, error: 'E_BUSY' }; }
   finally { if (lock) lock.releaseLock(); }
+  // Кезекті ұстап тұрмас үшін хабар құлып ашылған соң жіберіледі. Соңғы нөмір – жаңа өтінім
+  if (res.ok && req.action === 'create') notify_(res.data.tickets.reduce(function (a, b) { return a.num > b.num ? a : b; }));
   return ContentService.createTextOutput(JSON.stringify(res)).setMimeType(ContentService.MimeType.JSON);
 }
 function doGet() { return ContentService.createTextOutput('Сервис-деск сервері жұмыс істеп тұр.'); }

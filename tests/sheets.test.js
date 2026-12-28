@@ -1,7 +1,8 @@
 // Code.gs-ті жасанды Google Sheets-пен тексеру
 const test = require('node:test'), A = require('node:assert'), vm = require('vm'), fs = require('fs'), crypto = require('crypto'), path = require('path');
 test('Code.gs: setup, өтінім, талқылау, жою', () => {
-  const sheets = {}, props = {};
+  const sheets = {}, props = {}, sent = [];
+  let reply = () => ({ ok: true, result: {} });
   const mkSheet = () => {
     let d = [];
     const range = (r, c, h = 1, w = 1) => {
@@ -18,6 +19,7 @@ test('Code.gs: setup, өтінім, талқылау, жою', () => {
     Date, JSON, SpreadsheetApp: { flush() { }, getActive: () => ({ getSheetByName: n => sheets[n] || null, insertSheet: n => sheets[n] = mkSheet() }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty: (k, v) => props[k] = v }) },
     Utilities: { Charset: {}, getUuid: () => crypto.randomUUID(), sleep() { }, computeHmacSha256Signature: (s, k) => [...crypto.createHmac('sha256', k).update(s).digest()].map(b => b > 127 ? b - 256 : b) },
+    console: { error() { } }, UrlFetchApp: { fetch: (u, o) => { sent.push([u, JSON.parse(o.payload)]); const x = reply(u, JSON.parse(o.payload)); return { getContentText: () => JSON.stringify(x) }; } },
     LockService: { getScriptLock: () => ({ waitLock() { }, releaseLock() { } }) }, ContentService: { MimeType: {}, createTextOutput: t => ({ setMimeType: () => t }) }
   });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../apps-script/Code.gs'), 'utf8'), ctx);
@@ -30,4 +32,26 @@ test('Code.gs: setup, өтінім, талқылау, жою', () => {
   post({ action: 'take', token: a, id: k.id, from: '' });
   r = post({ action: 'comment', token: a, id: k.id, text: 'Дайын' }); A.equal(r.tickets.length, 1); A.equal(r.tickets[0].status, 'work'); A.equal(r.comments.length, 2); A.equal(r.comments[1].text, 'Дайын');
   r = post({ action: 'remove', token: a, id: k.id }); A.equal(r.tickets.length + r.comments.length, 0);
+
+  // Telegram: кілт жоқта ештеңе жіберілмейді
+  const mk = (x = {}) => post({ action: 'create', token: t, room: '214', cat: 'proj', title: 'Проектор <b>', prio: 'high', ...x });
+  A.equal(sent.length, 0); A.throws(() => ctx.telegram(), /B2/);
+  const cfg = sheets['Баптау']; cfg.getRange('B2').setValue('12:KEY');
+  mk(); A.equal(sent.length, 0);
+  // Топ әлі табылмаса, түсінікті қате; табылса, нөмірі жазылып, сынақ хабар кетеді
+  reply = () => ({ ok: true, result: [] }); A.throws(() => ctx.telegram(), /топ/);
+  reply = () => ({ ok: false, description: 'Unauthorized' }); A.throws(() => ctx.telegram(), /Unauthorized/);
+  reply = u => ({ ok: true, result: /getUpdates/.test(u) ? [{ message: { chat: { id: 5, type: 'private' } } }, { my_chat_member: { chat: { id: -77, type: 'group', title: 'Т' } } }] : {} });
+  ctx.telegram(); A.equal(String(cfg.getRange('B3').getValue()), '-77');
+  // Жаңа өтінім топқа бір рет барады, басқа әрекеттер үнсіз
+  sent.length = 0; r = mk({ title: 'Проектор <b>' }); A.equal(sent.length, 1);
+  A.match(sent[0][0], /bot12:KEY\/sendMessage$/); A.equal(sent[0][1].chat_id, '-77'); A.equal(sent[0][1].parse_mode, undefined);
+  for (const w of ['214', 'Проектор <b>', 'Гүл Ахмет', 'Шұғыл']) A.ok(sent[0][1].text.includes(w), w);
+  const last = r.tickets.reduce((x, y) => x.num > y.num ? x : y); A.ok(sent[0][1].text.includes('№' + last.num));
+  post({ action: 'take', token: a, id: last.id, from: '' }); post({ action: 'comment', token: a, id: last.id, text: 'х' }); A.equal(sent.length, 1);
+  // Топ супертопқа айналса, жаңа нөмір жазылып, хабар қайта жіберіледі
+  reply = (u, p) => p.chat_id === '-77' ? { ok: false, parameters: { migrate_to_chat_id: -100 } } : { ok: true };
+  sent.length = 0; mk(); A.equal(sent.length, 2); A.equal(String(cfg.getRange('B3').getValue()), '-100');
+  // Telegram істемесе де өтінім сақталады
+  reply = () => { throw new Error('down'); }; const n = mk().tickets.length; A.equal(mk().tickets.length, n + 1);
 });
