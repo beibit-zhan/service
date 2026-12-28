@@ -31,7 +31,7 @@ test('педагог рұқсатсыз әрекет жасай алмайды',
   const id = go(db, { ...nt, token: t }).tickets[0].id;
   A.throws(() => go(db, { action: 'take', id, from: '', token: t }), /E_RIGHTS/);
   A.throws(() => go(db, { action: 'status', id, status: 'done', token: t }), /E_RIGHTS/);
-  A.throws(() => go(db, { action: 'remove', id, token: o }), /E_RIGHTS/);
+  for (const token of [t, o]) A.throws(() => go(db, { action: 'remove', id, token }), /E_RIGHTS/);
   A.throws(() => go(db, { action: 'comment', id, text: 'x', token: o }), /E_RIGHTS/);
   go(db, { action: 'take', id, from: '', token: a });
   A.throws(() => go(db, { action: 'remove', id, token: t }), /E_RIGHTS/);

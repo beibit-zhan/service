@@ -191,7 +191,7 @@ function drawDrawer() {
   if (adm && t.status === 'new') a += `<button class="btn p" data-act="take" data-id="${esc(t.id)}">${L('confirm')}</button>`;
   else if (adm && t.assignee !== S.me.id && t.status !== 'done') a += `<button class="btn" data-act="take" data-id="${esc(t.id)}">${L('steal')}</button>`;
   if (!adm && mine && t.status === 'done') a += `<button class="btn" data-act="status" data-v="work">${L('ret')}</button>`;
-  const del = isAdm() || (mine && t.status === 'new');
+  const del = isAdm();
   d.innerHTML = `<header><h2>${esc(t.title)}</h2><button class="sq" data-act="close" aria-label="${L('close')}">${ic('x')}</button></header><div class="body">
   <div class="two">${person(t.author, t.authorName, L('reported'))}${execP(t)}</div>
   <dl><dt>№</dt><dd>${t.num}</dd><dt>${L('room')}</dt><dd><b>${esc(t.room)}</b></dd><dt>${L('category')}</dt><dd>${catName(t.cat)}</dd><dt>${L('prio')}</dt><dd>${L(t.prio)}</dd><dt>${L('setStatus')}</dt><dd><i class="dot ${t.status}"></i>${L(t.status)}</dd><dt>${L('created')}</dt><dd>${new Date(t.created).toLocaleString('ru', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</dd></dl>

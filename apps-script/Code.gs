@@ -198,9 +198,8 @@ var Core = (function () {
       log(db, me, t.id, text, false);
     },
     remove: function (db, me, d) {
-      var t = find(db, d.id);
-      if (me.role !== 'admin' && !(t.author === me.id && t.status === 'new')) fail('E_RIGHTS');
-      db.remove(t.id);
+      if (me.role !== 'admin') fail('E_RIGHTS');
+      db.remove(find(db, d.id).id);
     }
   };
 
