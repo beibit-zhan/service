@@ -6,9 +6,9 @@ const Snd = (() => {
   // Әр әуен: [жиілік, басталуы, ұзақтығы], секунд. Бір қайталауы шамамен 2,5 секунд.
   const LEN = 2.7;
   const TUNES = {
-    bell: [[523, 0, 1.3], [659, .18, 1.3], [784, .36, 1.3], [1047, .54, 1.7], [784, 1.3, 1.1], [1047, 1.5, 1.2]],
-    urgent: [[784, 0, .6], [1047, .16, .8], [784, .7, .6], [1047, .86, .8], [784, 1.4, .6], [1047, 1.56, 1.1]],
-    soft: [[440, 0, 1.6], [554, .5, 1.6], [659, 1, 1.7]]
+    bell: [[392, 0, 1.8], [523, .35, 1.8], [659, .7, 1.95]],
+    urgent: [[523, 0, 1], [659, .25, 1.1], [523, 1.2, 1], [659, 1.45, 1.2]],
+    soft: [[330, 0, 2], [440, .6, 2]]
   };
   function set(p) {
     const old = o; o = { ...o, ...p };
@@ -23,11 +23,11 @@ const Snd = (() => {
   function schedule(c, node, tune, rep) {
     for (let r = 0; r < rep; r++) (TUNES[tune] || TUNES.bell).forEach(([f, at, len]) => {
       const t = c.currentTime + .03 + at + r * LEN;
-      // Қоңырау үні: таза негізгі тон мен тез сөнетін әлсіз обертондар
-      [[1, .6, 1], [2, .22, .6], [3, .08, .35]].forEach(([k, v, d]) => {
+      // Қоңырау үні: таза негізгі тон мен өте әлсіз обертон, баяу басталуы шертпені жояды
+      [[1, .42, 1], [2, .06, .5]].forEach(([k, v, d]) => {
         const os = c.createOscillator(), g = c.createGain(), end = t + len * d;
         os.frequency.value = f * k;
-        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .012); g.gain.exponentialRampToValueAtTime(.001, end);
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .05); g.gain.exponentialRampToValueAtTime(.001, end);
         os.connect(g).connect(node); os.start(t); os.stop(end + .02);
       });
     });
