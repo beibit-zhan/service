@@ -6,9 +6,9 @@ const Snd = (() => {
   // Әр әуен: [жиілік, басталуы, ұзақтығы], секунд. Бір қайталауы шамамен 2,5 секунд.
   const LEN = 2.7;
   const TUNES = {
-    bell: [[880, 0, .5], [1175, .25, .5], [1480, .5, .9], [880, 1.3, .5], [1175, 1.55, .5], [1480, 1.8, .8]],
-    urgent: [0, .3, .6, .9, 1.2, 1.5, 1.8, 2.1].map((t, i) => [i % 2 ? 1000 : 1400, t, .28]),
-    soft: [[659, 0, .9], [784, .6, .9], [988, 1.2, 1.4]]
+    bell: [[523, 0, 1.3], [659, .18, 1.3], [784, .36, 1.3], [1047, .54, 1.7], [784, 1.3, 1.1], [1047, 1.5, 1.2]],
+    urgent: [[784, 0, .6], [1047, .16, .8], [784, .7, .6], [1047, .86, .8], [784, 1.4, .6], [1047, 1.56, 1.1]],
+    soft: [[440, 0, 1.6], [554, .5, 1.6], [659, 1, 1.7]]
   };
   function set(p) {
     const old = o; o = { ...o, ...p };
@@ -23,11 +23,12 @@ const Snd = (() => {
   function schedule(c, node, tune, rep) {
     for (let r = 0; r < rep; r++) (TUNES[tune] || TUNES.bell).forEach(([f, at, len]) => {
       const t = c.currentTime + .03 + at + r * LEN;
-      [[f, tune === 'soft' ? 'triangle' : 'square', .45], [f * 2, 'triangle', .35]].forEach(([fr, type, v]) => {
-        const os = c.createOscillator(), g = c.createGain();
-        os.type = type; os.frequency.value = fr;
-        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .01); g.gain.setValueAtTime(v, t + len * .5); g.gain.exponentialRampToValueAtTime(.001, t + len);
-        os.connect(g).connect(node); os.start(t); os.stop(t + len + .02);
+      // Қоңырау үні: таза негізгі тон мен тез сөнетін әлсіз обертондар
+      [[1, .6, 1], [2, .22, .6], [3, .08, .35]].forEach(([k, v, d]) => {
+        const os = c.createOscillator(), g = c.createGain(), end = t + len * d;
+        os.frequency.value = f * k;
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .012); g.gain.exponentialRampToValueAtTime(.001, end);
+        os.connect(g).connect(node); os.start(t); os.stop(end + .02);
       });
     });
   }
