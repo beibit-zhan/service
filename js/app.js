@@ -364,7 +364,12 @@ document.addEventListener('submit', async e => {
   if (f.id === 'cf') { const ta = f.text, text = ta.value; if (!text.trim() || busy) return; ta.value = ''; if (!await act('comment', { id: S.open, text })) { const n = $('drawer').querySelector('textarea'); if (n && !n.value) n.value = text; } }
   if (f.id === 'nf') {
     const b = f.querySelector('.p'); b.disabled = true; b.textContent = L('sending');
-    if (await act('create', Object.fromEntries(new FormData(f)))) { const to = f.to && f.to.value; $('form').close(); toast(L(to ? 'tSentTo' : 'tSent')); } else { b.disabled = false; b.textContent = L('send'); }
+    if (await act('create', Object.fromEntries(new FormData(f)))) { const to = f.to && f.to.value; $('form').close();
+      // Code.gs ескі болса, create кезіндегі тапсыруды елемейді. Онда тапсыру бөлек сұраумен жіберіледі.
+      const t = to && S.tickets.filter(x => x.author === S.me.id).sort((a, b) => b.num - a.num)[0];
+      const given = !t || S.comments.some(c => c.t === t.id && c.sys && c.text.startsWith('assign|')) || await act('assign', { id: t.id, to, from: '' });
+      if (given) toast(L(to ? 'tSentTo' : 'tSent'));
+    } else { b.disabled = false; b.textContent = L('send'); }
   }
 });
 document.addEventListener('input', e => { if (e.target.id === 'q') { S.q = e.target.value; render(); } });

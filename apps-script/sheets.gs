@@ -165,4 +165,4 @@ function doPost(e) {
   if (res.ok && req.action === 'assign') notify_(res.data.tickets.filter(function (t) { return t.id === req.id; })[0], res.data.me.name);
   return ContentService.createTextOutput(JSON.stringify(res)).setMimeType(ContentService.MimeType.JSON);
 }
-function doGet() { return ContentService.createTextOutput('Сервис-деск сервері жұмыс істеп тұр.'); }
+function doGet() { return ContentService.createTextOutput('Сервис-деск сервері жұмыс істеп тұр. Нұсқа: __VER__'); }

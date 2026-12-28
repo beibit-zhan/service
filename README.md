@@ -44,3 +44,4 @@
 - `js/core.js` не `apps-script/sheets.gs` өзгерсе: `node tools/build.js`, содан кейін Code.gs-ті қайта жариялау.
 - js/css өзгерсе, `index.html` ішіндегі `?v=` нөмірін өсіру.
 - Тест: `node --test tests/`
+- Жарияланған сервер нұсқасын көру: `/exec` сілтемесін браузерде ашу. Ол `apps-script/Code.gs` соңындағы нұсқамен бірдей болуы керек.
