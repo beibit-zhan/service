@@ -333,7 +333,7 @@ var DB = {
   }
 };
 
-// ===== Telegram: жаңа өтінім техниктер тобына барады =====
+// ===== Telegram: жаңа және тапсырылған өтінім техниктер тобына барады =====
 var SITE = 'https://beibit-zhan.github.io/service/';
 var TG_CATS = { proj: 'Проектор', pc: 'Компьютер', net: 'Wi‑Fi / желі', print: 'Принтер', board: 'Интерактивті тақта', sound: 'Дыбыс', other: 'Басқа' };
 var TG_PRIO = { low: '', mid: '🟠 Маңызды\n', high: '🔴 Шұғыл, сабақ үзіліп жатыр\n' };
@@ -353,10 +353,12 @@ function send_(text) {
   if (moved) { msg.chat_id = String(moved); sheet_('Баптау').getRange('B3').setValue(msg.chat_id); r = tg_('sendMessage', msg); }
   return r;
 }
-function notify_(t) {
+// give: өтінімді кім тапсырды. Бос болса – жаңа өтінім.
+function notify_(t, give) {
   try {
-    var r = send_('🔧 Жаңа өтінім №' + t.num + '\n' + TG_PRIO[t.prio] + '\n' + t.room + ' каб. · ' + TG_CATS[t.cat] + '\n' + t.title +
-      (t.desc ? '\n' + t.desc.slice(0, 500) : '') + '\n\nЖіберген: ' + t.authorName);
+    var r = send_((give ? '📌 Өтінім тапсырылды №' : '🔧 Жаңа өтінім №') + t.num + '\n' + TG_PRIO[t.prio] +
+      (give ? '\nТапсырған: ' + give + '\nКімге: ' + (t.assigneeName || 'барлық көмекшілерге') + '\n' : '') +
+      '\n' + t.room + ' каб. · ' + TG_CATS[t.cat] + '\n' + t.title + (t.desc ? '\n' + t.desc.slice(0, 500) : '') + '\n\nЖіберген: ' + t.authorName);
     if (r && !r.ok) console.error('Telegram: ' + r.description);
   } catch (x) { console.error('Telegram хабары жіберілмеді'); }
 }
@@ -390,6 +392,7 @@ function doPost(e) {
   finally { if (lock) lock.releaseLock(); }
   // Кезекті ұстап тұрмас үшін хабар құлып ашылған соң жіберіледі. Соңғы нөмір – жаңа өтінім
   if (res.ok && req.action === 'create') notify_(res.data.tickets.reduce(function (a, b) { return a.num > b.num ? a : b; }));
+  if (res.ok && req.action === 'assign') notify_(res.data.tickets.filter(function (t) { return t.id === req.id; })[0], res.data.me.name);
   return ContentService.createTextOutput(JSON.stringify(res)).setMimeType(ContentService.MimeType.JSON);
 }
 function doGet() { return ContentService.createTextOutput('Сервис-деск сервері жұмыс істеп тұр.'); }

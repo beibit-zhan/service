@@ -53,6 +53,12 @@ test('Code.gs: setup, өтінім, талқылау, жою', () => {
   for (const w of ['214', 'Проектор <b>', 'Гүл Ахмет', 'Шұғыл']) A.ok(sent[0][1].text.includes(w), w);
   const last = r.tickets.reduce((x, y) => x.num > y.num ? x : y); A.ok(sent[0][1].text.includes('№' + last.num));
   post({ action: 'take', token: a, id: last.id, from: '' }); post({ action: 'comment', token: a, id: last.id, text: 'х' }); A.equal(sent.length, 1);
+  // Тапсырылған өтінімде кім бергені мен кімге берілгені жазылады
+  const c2 = post({ action: 'invite', token: a }).invites[0].code, hh = post({ action: 'register', name: 'Ерен Сақ', login: 'eren', password: 'password3', code: c2 });
+  sent.length = 0; const aid = a.split('~')[0];
+  post({ action: 'assign', token: a, id: last.id, from: aid, to: hh.me.id }); post({ action: 'assign', token: a, id: last.id, from: hh.me.id, to: '*' }); A.equal(sent.length, 2);
+  A.match(sent[0][1].text, /тапсырылды №\d+[\s\S]*Тапсырған: Нұр Әбен\nКімге: Ерен Сақ[\s\S]*Жіберген: Гүл Ахмет/); A.match(sent[1][1].text, /Тапсырған: Нұр Әбен\nКімге: барлық көмекшілерге/);
+  const no = JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify({ action: 'assign', token: hh.token, id: last.id, from: '', to: '*' }) } })); A.equal(no.error, 'E_RIGHTS'); A.equal(sent.length, 2);
   // Топ супертопқа айналса, жаңа нөмір жазылып, хабар қайта жіберіледі
   reply = (u, p) => p.chat_id === '-77' ? { ok: false, parameters: { migrate_to_chat_id: -100 } } : { ok: true };
   sent.length = 0; mk(); A.equal(sent.length, 2); A.equal(String(cfg.getRange('B3').getValue()), '-100');
