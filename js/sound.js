@@ -1,29 +1,58 @@
 // Хабарландыру дыбысы: дайын әуендер немесе пайдаланушының өз файлы
 const Snd = (() => {
-  const def = { on: true, vol: 80, tune: 'bell', rep: 1, file: '', name: '' };
-  let o = { ...def }, ctx;
+  const def = { on: true, vol: 100, tune: 'bell', rep: 2, file: '', name: '' };
+  let o = { ...def }, ctx, out, audio;
   try { o = { ...def, ...JSON.parse(localStorage.getItem('vsd-snd')) }; } catch (e) { }
-  const TUNES = { bell: [[880, 0], [1175, .16], [1480, .32]], urgent: [[1200, 0], [900, .14], [1200, .28], [900, .42]], soft: [[523, 0], [659, .22]] };
+  // Әр әуен: [жиілік, басталуы, ұзақтығы], секунд. Бір қайталауы шамамен 2,5 секунд.
+  const LEN = 2.7;
+  const TUNES = {
+    bell: [[880, 0, .5], [1175, .25, .5], [1480, .5, .9], [880, 1.3, .5], [1175, 1.55, .5], [1480, 1.8, .8]],
+    urgent: [0, .3, .6, .9, 1.2, 1.5, 1.8, 2.1].map((t, i) => [i % 2 ? 1000 : 1400, t, .28]),
+    soft: [[659, 0, .9], [784, .6, .9], [988, 1.2, 1.4]]
+  };
   function set(p) {
     const old = o; o = { ...o, ...p };
     try { localStorage.setItem('vsd-snd', JSON.stringify(o)); return true; } catch (e) { o = old; return false; }
   }
+  // Компрессор дыбысты бұрмаламай күшейтеді
+  function master(c, vol) {
+    const g = c.createGain(), k = c.createDynamicsCompressor(), end = c.createGain();
+    g.gain.value = 1.6; k.threshold.value = -20; k.ratio.value = 12; k.attack.value = .003; k.release.value = .15; end.gain.value = vol / 100 * .8;
+    g.connect(k).connect(end).connect(c.destination); return { in: g, end };
+  }
+  function schedule(c, node, tune, rep) {
+    for (let r = 0; r < rep; r++) (TUNES[tune] || TUNES.bell).forEach(([f, at, len]) => {
+      const t = c.currentTime + .03 + at + r * LEN;
+      [[f, tune === 'soft' ? 'triangle' : 'square', .45], [f * 2, 'triangle', .35]].forEach(([fr, type, v]) => {
+        const os = c.createOscillator(), g = c.createGain();
+        os.type = type; os.frequency.value = fr;
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .01); g.gain.setValueAtTime(v, t + len * .5); g.gain.exponentialRampToValueAtTime(.001, t + len);
+        os.connect(g).connect(node); os.start(t); os.stop(t + len + .02);
+      });
+    });
+  }
+  function wake() {
+    ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state !== 'running') ctx.resume();
+  }
+  function stop() {
+    if (audio) { audio.pause(); audio = null; }
+    if (out) { out.end.disconnect(); out = null; }
+  }
   function play(force) {
     if (!o.on && !force) return;
-    if (o.tune === 'own' && o.file) {
-      const a = new Audio(o.file); let n = o.rep; a.volume = o.vol / 100;
-      a.onended = () => { if (--n > 0) a.play(); }; a.play().catch(() => { }); return;
-    }
+    stop();
     try {
-      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); ctx.resume();
-      const notes = TUNES[o.tune] || TUNES.bell;
-      for (let r = 0; r < o.rep; r++) notes.forEach(([f, at]) => {
-        const t = ctx.currentTime + .03 + at + r * .9, os = ctx.createOscillator(), g = ctx.createGain();
-        os.type = o.tune === 'urgent' ? 'square' : 'triangle'; os.frequency.value = f;
-        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(o.vol / 100 * (o.tune === 'urgent' ? .3 : .8), t + .01); g.gain.exponentialRampToValueAtTime(.0005, t + .45);
-        os.connect(g).connect(ctx.destination); os.start(t); os.stop(t + .5);
-      });
+      wake(); out = master(ctx, o.vol);
+      if (o.tune === 'own' && o.file) {
+        const a = audio = new Audio(o.file); let n = o.rep;
+        ctx.createMediaElementSource(a).connect(out.in);
+        a.onended = () => { if (--n > 0 && audio === a) a.play(); }; a.play().catch(() => { });
+      } else schedule(ctx, out.in, o.tune, o.rep);
     } catch (e) { }
   }
-  return { get: () => o, set, play };
+  // Браузер дыбысқа тек бірінші басудан кейін рұқсат береді; кез келген басу шырылдап тұрған дыбысты тоқтатады
+  addEventListener('pointerdown', () => { try { wake(); } catch (e) { } stop(); }, true);
+  addEventListener('keydown', () => { try { wake(); } catch (e) { } }, true);
+  return { get: () => o, set, play, stop, master, schedule, LEN };
 })();

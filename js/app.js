@@ -217,7 +217,7 @@ function openSound() {
   <label class="rad"><input type="checkbox" name="on" ${o.on ? 'checked' : ''}>${L('sndOn')}</label>
   <label>${L('vol')}<input type="range" name="vol" min="0" max="100" step="5" value="${o.vol}"></label>
   <label>${L('tune')}<select name="tune">${opts([...['bell', 'urgent', 'soft'].map(k => [k, L(k)]), ...(o.file ? [['own', `${L('own')}: ${o.name}`]] : [])], o.tune)}</select></label>
-  <label>${L('repeat')}<select name="rep">${opts(['1', '2', '3'].map(n => [n, n]), String(o.rep))}</select></label>
+  <label>${L('repeat')}<select name="rep">${opts(['1', '2', '3', '5'].map(n => [n, n]), String(o.rep))}</select></label>
   <label>${L('file')}<input type="file" name="file" accept="audio/*"></label>
   <button type="button" class="btn p" data-act="test">${L('testS')}</button></form>`;
   if (!$('panel').open) $('panel').showModal();
