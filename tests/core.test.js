@@ -88,6 +88,14 @@ test('жүйелік әкімші өтінімді таңдаған көмекш
   go(db, { action: 'take', id, from: '', token: e.token }); A.throws(() => go(db, { action: 'take', id, from: '', token: h.token }), /E_TAKEN/);
   go(db, { action: 'status', id, status: 'done', token: e.token }); A.throws(() => go(db, { action: 'assign', id, to: h.me.id, from: e.me.id, token: a }), /E_STATE/);
 });
+test('жүйелік әкімші өтінімді жібере салып бірден тапсырады, басқалар тапсыра алмайды', () => {
+  const db = mk(), a = boss(db), h = reg(db, 'Дана Төлеген', 'dana', inv(db, a)), t = inn(db, 'Гүл Ахмет', 'teacher');
+  for (const token of [t, h.token]) A.throws(() => go(db, { ...nt, token, to: h.me.id }), /E_RIGHTS/);
+  A.throws(() => go(db, { ...nt, token: a, to: 'joq' }), /E_NOUSER/); A.equal(go(db, { action: 'list', token: a }).tickets.length, 0);
+  let r = go(db, { ...nt, token: a, to: h.me.id }); A.equal(r.tickets[0].assignee, h.me.id); A.equal(r.tickets[0].status, 'work'); A.equal(r.comments[0].text, 'assign|Дана Төлеген');
+  r = go(db, { ...nt, token: a, to: '*' }); A.equal(r.tickets[1].assignee, ''); A.equal(r.comments[1].text, 'assign|*');
+  r = go(db, { ...nt, token: a, to: '' }); A.equal(r.tickets[2].status, 'new'); A.equal(r.comments.length, 2);
+});
 test('парольді ауыстыру, қалпына келтіру, рөл және шығару', () => {
   const db = mk(), a = boss(db), h = reg(db, 'Дана Төлеген', 'dana', inv(db, a)), id = h.me.id, aid = a.split('~')[0];
   A.throws(() => go(db, { action: 'pass', token: h.token, old: 'қате', password: 'жаңа-пароль' }), /E_OLD/);

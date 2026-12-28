@@ -176,12 +176,16 @@ function openT(id) {
   if (!S.tickets.some(t => t.id === id)) return;
   S.open = id; S.sure = false; $('panel').close(); $('drawer').innerHTML = ''; drawDrawer(); if (!$('drawer').open) $('drawer').showModal(); if (isAdm()) loadStaff();
 }
-function assignHtml(t, to) {
-  if (!S.staff) return '';
+function staffOpts(t, first, to) {
   const load = id => S.tickets.filter(x => x.assignee === id && x.status !== 'done').length;
   const list = S.staff.users.filter(u => u.id !== t.assignee && u.id !== S.me.id).sort((a, b) => (a.role < b.role ? 1 : a.role > b.role ? -1 : a.name.localeCompare(b.name)));
-  if (!list.length) return `<p class="hint">${L('noHelpers')}</p>`;
-  return `<form id="af"><label>${L('assignTo')}<select name="to" required>${opts([['', L('choose')], ['*', L('allHelpers')], ...list.map(u => [u.id, `${u.name} (${L('inWork')}: ${load(u.id)})`])], to)}</select></label><button class="btn p">${L('assign')}</button></form>`;
+  return list.length ? opts([['', L(first)], ['*', L('allHelpers')], ...list.map(u => [u.id, `${u.name} (${L('inWork')}: ${load(u.id)})`])], to) : '';
+}
+function assignHtml(t, to) {
+  if (!S.staff) return '';
+  const o = staffOpts(t, 'choose', to);
+  if (!o) return `<p class="hint">${L('noHelpers')}</p>`;
+  return `<form id="af"><label>${L('assignTo')}<select name="to" required>${o}</select></label><button class="btn p">${L('assign')}</button></form>`;
 }
 function drawDrawer() {
   const t = S.tickets.find(x => x.id === S.open), d = $('drawer'); if (!t) return;
@@ -214,8 +218,12 @@ function openForm() {
   <label>${L('short')}<input name="title" required maxlength="90" placeholder="${L('shortPh')}"></label>
   <label>${L('desc')}<textarea name="desc" rows="4" maxlength="1500" placeholder="${L('descPh')}"></textarea></label>
   <fieldset><legend>${L('prio')}</legend>${Core.PRIOS.map((p, i) => `<label class="rad"><input type="radio" name="prio" value="${p}" ${i ? '' : 'checked'}>${L(p === 'high' ? 'highFull' : p)}</label>`).join('')}</fieldset>
+  ${isAdm() ? `<label>${L('assignTo')}<select name="to"><option value="">${L('later')}</option></select></label>` : ''}
   <div class="acts"><button class="btn p">${L('send')}</button><button type="button" class="btn" data-act="close">${L('cancel')}</button></div></form>`;
   $('form').showModal();
+  // Тізім бұрыннан болса бірден, болмаса жүктелген соң толады
+  const sel = $('form').querySelector('[name=to]'), fill = () => { if (S.staff && sel.isConnected) sel.innerHTML = staffOpts({}, 'later', sel.value) || sel.innerHTML; };
+  if (sel) { fill(); loadStaff().then(fill); }
 }
 function openBell() {
   Snd.stop();
@@ -356,7 +364,7 @@ document.addEventListener('submit', async e => {
   if (f.id === 'cf') { const ta = f.text, text = ta.value; if (!text.trim() || busy) return; ta.value = ''; if (!await act('comment', { id: S.open, text })) { const n = $('drawer').querySelector('textarea'); if (n && !n.value) n.value = text; } }
   if (f.id === 'nf') {
     const b = f.querySelector('.p'); b.disabled = true; b.textContent = L('sending');
-    if (await act('create', Object.fromEntries(new FormData(f)))) { $('form').close(); toast(L('tSent')); } else { b.disabled = false; b.textContent = L('send'); }
+    if (await act('create', Object.fromEntries(new FormData(f)))) { const to = f.to && f.to.value; $('form').close(); toast(L(to ? 'tSentTo' : 'tSent')); } else { b.disabled = false; b.textContent = L('send'); }
   }
 });
 document.addEventListener('input', e => { if (e.target.id === 'q') { S.q = e.target.value; render(); } });

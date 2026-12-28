@@ -161,7 +161,7 @@ function doPost(e) {
   } catch (x) { res = { ok: false, error: 'E_BUSY' }; }
   finally { if (lock) lock.releaseLock(); }
   // Кезекті ұстап тұрмас үшін хабар құлып ашылған соң жіберіледі. Соңғы нөмір – жаңа өтінім
-  if (res.ok && req.action === 'create') notify_(res.data.tickets.reduce(function (a, b) { return a.num > b.num ? a : b; }));
+  if (res.ok && req.action === 'create') notify_(res.data.tickets.reduce(function (a, b) { return a.num > b.num ? a : b; }), req.to ? res.data.me.name : '');
   if (res.ok && req.action === 'assign') notify_(res.data.tickets.filter(function (t) { return t.id === req.id; })[0], res.data.me.name);
   return ContentService.createTextOutput(JSON.stringify(res)).setMimeType(ContentService.MimeType.JSON);
 }

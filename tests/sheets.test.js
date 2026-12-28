@@ -59,6 +59,8 @@ test('Code.gs: setup, өтінім, талқылау, жою', () => {
   post({ action: 'assign', token: a, id: last.id, from: aid, to: hh.me.id }); post({ action: 'assign', token: a, id: last.id, from: hh.me.id, to: '*' }); A.equal(sent.length, 2);
   A.match(sent[0][1].text, /тапсырылды №\d+[\s\S]*Тапсырған: Нұр Әбен\nКімге: Ерен Сақ[\s\S]*Жіберген: Гүл Ахмет/); A.match(sent[1][1].text, /Тапсырған: Нұр Әбен\nКімге: барлық көмекшілерге/);
   const no = JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify({ action: 'assign', token: hh.token, id: last.id, from: '', to: '*' }) } })); A.equal(no.error, 'E_RIGHTS'); A.equal(sent.length, 2);
+  // Әкімші жібере салып тапсырса, екі емес, бір хабар барады
+  post({ action: 'create', token: a, room: '7', cat: 'pc', title: 'Тест', prio: 'low', to: hh.me.id }); A.equal(sent.length, 3); A.match(sent[2][1].text, /тапсырылды №[\s\S]*Тапсырған: Нұр Әбен\nКімге: Ерен Сақ/);
   // Топ супертопқа айналса, жаңа нөмір жазылып, хабар қайта жіберіледі
   reply = (u, p) => p.chat_id === '-77' ? { ok: false, parameters: { migrate_to_chat_id: -100 } } : { ok: true };
   sent.length = 0; mk(); A.equal(sent.length, 2); A.equal(String(cfg.getRange('B3').getValue()), '-100');

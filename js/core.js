@@ -156,8 +156,11 @@ var Core = (function () {
         created: now, updated: now, takenAt: 0, doneAt: 0
       };
       if (!t.room || !t.title) fail('E_DATA');
+      // Жүйелік әкімші өтінімді жібере салып, бірден тапсыра алады. Өтінім жазылмай тұрып тексеріледі.
+      if (d.to) { if (me.role !== 'admin') fail('E_RIGHTS'); if (d.to !== '*' && !user(db, d.to)) fail('E_NOUSER'); }
       t.num = db.next();
       db.put(t);
+      if (d.to) actions.assign(db, me, { id: t.id, to: d.to, from: '' });
     },
     take: function (db, me, d) {
       if (!isStaff(me)) fail('E_RIGHTS');
