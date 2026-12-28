@@ -83,6 +83,9 @@ test('жүйелік әкімші өтінімді таңдаған көмекш
   let r = go(db, { action: 'assign', id, to: h.me.id, from: '', token: a }); A.equal(r.tickets[0].assigneeName, 'Дана Төлеген'); A.equal(r.tickets[0].status, 'work'); A.equal(r.comments[0].text, 'assign|Дана Төлеген');
   A.throws(() => go(db, { action: 'assign', id, to: e.me.id, from: '', token: a }), /E_TAKEN/);
   r = go(db, { action: 'assign', id, to: e.me.id, from: h.me.id, token: a }); A.equal(r.tickets[0].assignee, e.me.id);
+  r = go(db, { action: 'assign', id, to: '*', from: e.me.id, token: a }); A.equal(r.tickets[0].assignee, ''); A.equal(r.tickets[0].status, 'new'); A.equal(r.tickets[0].takenAt, 0);
+  A.throws(() => go(db, { action: 'assign', id, to: '*', from: '', token: h.token }), /E_RIGHTS/);
+  go(db, { action: 'take', id, from: '', token: e.token }); A.throws(() => go(db, { action: 'take', id, from: '', token: h.token }), /E_TAKEN/);
   go(db, { action: 'status', id, status: 'done', token: e.token }); A.throws(() => go(db, { action: 'assign', id, to: h.me.id, from: e.me.id, token: a }), /E_STATE/);
 });
 test('парольді ауыстыру, қалпына келтіру, рөл және шығару', () => {

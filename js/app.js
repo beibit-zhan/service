@@ -14,7 +14,7 @@ const MARK = `<span class="mark">${ic('ok', 22)}</span>`;
 const catName = k => L(k === 'sound' ? 'sound_c' : k);
 const isAdm = () => !!S.me && S.me.role === 'admin';
 const isStaff = () => isAdm() || (!!S.me && S.me.role === 'helper');
-const sysText = c => { const [k, name] = c.text.split('|'); return L('y_' + k) + (name ? `: ${name}` : ''); };
+const sysText = c => { if (c.text === 'assign|*') return L('y_assignAll'); const [k, name] = c.text.split('|'); return L('y_' + k) + (name ? `: ${name}` : ''); };
 const siteName = () => CONFIG.NAME[LANG === 'ru' ? 1 : 0];
 const langSw = () => `<div class="seg" role="group" aria-label="Тіл / Язык">${['kk', 'ru'].map(l => `<button type="button" data-act="lang" data-v="${l}" aria-pressed="${LANG === l}">${l === 'kk' ? 'Қаз' : 'Рус'}</button>`).join('')}</div>`;
 function ago(ms) {
@@ -89,7 +89,7 @@ function events() {
   if (isStaff()) S.tickets.forEach(t => { if (t.author !== S.me.id) out.push({ id: t.id, t, at: t.created, who: t.authorName, text: L('y_create'), hot: t.prio === 'high' }); });
   S.comments.forEach(c => {
     const t = by.get(c.t); if (!t || c.by === S.me.id) return;
-    if (isStaff() ? t.assignee === S.me.id || (!t.assignee && !c.sys) : t.author === S.me.id) out.push({ id: c.id, t, at: c.at, who: c.byName, text: c.sys ? sysText(c) : c.text });
+    if (isStaff() ? t.assignee === S.me.id || (!t.assignee && (!c.sys || c.text === 'assign|*')) : t.author === S.me.id) out.push({ id: c.id, t, at: c.at, who: c.byName, text: c.sys ? sysText(c) : c.text });
   });
   return out.sort((a, b) => b.at - a.at).slice(0, 40);
 }
@@ -109,8 +109,8 @@ function announce() {
 }
 
 // ---------- көрініс ----------
-const person = (id, name, label, cls = '') => `<div class="pp ${cls}"><span class="av" aria-hidden="true">${name ? esc(name.split(' ').map(w => w[0]).slice(0, 2).join('')) : '?'}</span><span><small>${esc(label)}</small><b>${name ? esc(name) : L('execNone')}</b>${id && id === S.me.id ? ` <i>${L('you')}</i>` : ''}</span></div>`;
-const execP = t => t.assignee ? person(t.assignee, t.assigneeName, L(t.status === 'done' ? 'execDone' : 'execNow'), 'ex') : person('', '', L('exec'), 'none');
+const person = (id, name, label, cls = '', none = 'execNone') => `<div class="pp ${cls}"><span class="av" aria-hidden="true">${name ? esc(name.split(' ').map(w => w[0]).slice(0, 2).join('')) : '?'}</span><span><small>${esc(label)}</small><b>${name ? esc(name) : L(none)}</b>${id && id === S.me.id ? ` <i>${L('you')}</i>` : ''}</span></div>`;
+const execP = t => t.assignee ? person(t.assignee, t.assigneeName, L(t.status === 'done' ? 'execDone' : 'execNow'), 'ex') : person('', '', L('exec'), 'none', S.comments.some(c => c.t === t.id && c.sys && c.text === 'assign|*') ? 'toAll' : 'execNone');
 function card(t) {
   const n = S.comments.filter(c => c.t === t.id && !c.sys).length;
   return `<article class="card ${t.prio === 'high' && t.status !== 'done' ? 'hot' : ''}">
@@ -181,7 +181,7 @@ function assignHtml(t, to) {
   const load = id => S.tickets.filter(x => x.assignee === id && x.status !== 'done').length;
   const list = S.staff.users.filter(u => u.id !== t.assignee && u.id !== S.me.id).sort((a, b) => (a.role < b.role ? 1 : a.role > b.role ? -1 : a.name.localeCompare(b.name)));
   if (!list.length) return `<p class="hint">${L('noHelpers')}</p>`;
-  return `<form id="af"><label>${L('assignTo')}<select name="to" required>${opts([['', L('choose')], ...list.map(u => [u.id, `${u.name} (${L('inWork')}: ${load(u.id)})`])], to)}</select></label><button class="btn p">${L('assign')}</button></form>`;
+  return `<form id="af"><label>${L('assignTo')}<select name="to" required>${opts([['', L('choose')], ['*', L('allHelpers')], ...list.map(u => [u.id, `${u.name} (${L('inWork')}: ${load(u.id)})`])], to)}</select></label><button class="btn p">${L('assign')}</button></form>`;
 }
 function drawDrawer() {
   const t = S.tickets.find(x => x.id === S.open), d = $('drawer'); if (!t) return;

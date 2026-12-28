@@ -170,16 +170,16 @@ var Core = (function () {
       if (t.status === 'new') t.status = 'work';
       db.put(t); log(db, me, t.id, 'take', true);
     },
-    // Жүйелік әкімші өтінімді таңдаған қызметкеріне тапсырады
+    // Жүйелік әкімші өтінімді бір қызметкерге не '*' арқылы бәріне береді. Бәріне берілсе, біріншісі алғанша ашық тұрады.
     assign: function (db, me, d) {
       if (me.role !== 'admin') fail('E_RIGHTS');
-      var t = find(db, d.id), u = user(db, d.to) || fail('E_NOUSER');
+      var t = find(db, d.id), all = d.to === '*', u = all ? { id: '', name: '' } : user(db, d.to) || fail('E_NOUSER');
       if (t.status === 'done') fail('E_STATE');
       if (t.assignee !== str(d.from, 40)) fail('E_TAKEN');
-      if (t.assignee === u.id) return;
-      t.assignee = u.id; t.assigneeName = u.name; t.takenAt = t.updated = db.now();
-      if (t.status === 'new') t.status = 'work';
-      db.put(t); log(db, me, t.id, 'assign|' + u.name, true);
+      if (!all && t.assignee === u.id) return;
+      t.assignee = u.id; t.assigneeName = u.name; t.updated = db.now(); t.takenAt = all ? 0 : t.updated;
+      if (all) t.status = 'new'; else if (t.status === 'new') t.status = 'work';
+      db.put(t); log(db, me, t.id, 'assign|' + (all ? '*' : u.name), true);
     },
     status: function (db, me, d) {
       var t = find(db, d.id), to = pick(d.status, STATUSES);
