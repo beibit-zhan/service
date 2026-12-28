@@ -93,7 +93,8 @@ const seenKey = () => 'vsd-seen-' + S.me.id;
 const seen = () => ls.get(seenKey()) || 0;
 let known = null;
 function announce() {
-  const ev = events(), fresh = known ? ev.filter(e => !known.has(e.id)) : [];
+  // Бірінші жүктеуде пайдаланушы жоқта келген, әлі оқылмағандары хабарланады
+  const ev = events(), fresh = ev.filter(e => known ? !known.has(e.id) : e.at > seen());
   known = new Set([...(known || []), ...ev.map(e => e.id)]);
   if (!fresh.length) return;
   const e = fresh[0], text = `${e.who}: ${e.text}`;
@@ -167,6 +168,7 @@ function render() {
 
 // ---------- өтінім ----------
 function openT(id) {
+  Snd.stop();
   if (!S.tickets.some(t => t.id === id)) return;
   S.open = id; S.sure = false; $('panel').close(); $('drawer').innerHTML = ''; drawDrawer(); if (!$('drawer').open) $('drawer').showModal();
 }
@@ -204,6 +206,7 @@ function openForm() {
   $('form').showModal();
 }
 function openBell() {
+  Snd.stop();
   const s = seen(), ev = events();
   $('panel').innerHTML = `<header><h2>${L('notifs')}</h2><button class="sq" data-act="close" aria-label="${L('close')}">${ic('x')}</button></header>
   ${'Notification' in window && Notification.permission === 'default' ? `<button class="btn wide" data-act="push">${L('push')}</button>` : ''}
@@ -248,7 +251,7 @@ async function login(f) {
 function start(d) {
   Object.assign(S, { me: d.me, token: d.token, rev: -1, tickets: [], comments: [], ready: false, scope: d.me.role === 'admin' ? 'all' : 'mine', cat: '', exec: '', q: '', open: null });
   known = null; if ($('q')) $('q').value = '';
-  $('login').innerHTML = ''; render(); poll();
+  $('login').innerHTML = ''; render(); poll(); Snd.check();
 }
 function logout() {
   clearTimeout(pollT); ls.del('vsd-sess'); S.me = null; S.token = ''; known = null;
@@ -289,10 +292,11 @@ document.addEventListener('change', e => {
       if (file.size > 1.5e6 || !file.type.startsWith('audio/')) { toast(L('badFile')); t.value = ''; return; }
       const r = new FileReader(); r.onload = () => { if (Snd.set({ file: r.result, name: file.name, tune: 'own' })) openSound(); else toast(L('badFile')); }; r.readAsDataURL(file); return;
     }
-    Snd.set({ [t.name]: t.type === 'checkbox' ? t.checked : t.name === 'tune' ? t.value : Number(t.value) }); render();
+    Snd.set({ [t.name]: t.type === 'checkbox' ? t.checked : t.name === 'tune' ? t.value : Number(t.value) }); render(); if (t.name === 'on') Snd.check();
   }
 });
 addEventListener('hashchange', render);
+Snd.onLock(on => { $('lock').hidden = !on; $('lock').textContent = L('locked'); });
 
 const sess = ls.get('vsd-sess');
 if (sess && sess.me && sess.token) start(sess); else showLogin();

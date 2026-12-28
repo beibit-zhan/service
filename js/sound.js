@@ -39,11 +39,20 @@ const Snd = (() => {
     if (audio) { audio.pause(); audio = null; }
     if (out) { out.end.disconnect(); out = null; }
   }
-  function play(force) {
+  // Бұғат ашылғанша күтеді: браузер дыбысқа тек бірінші басудан кейін рұқсат береді
+  const unlocked = async () => {
+    wake();
+    if (ctx.state !== 'running') await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 400))]);
+    return ctx.state === 'running';
+  };
+  let pending = false, watch = () => { };
+  async function check() { let ok = false; try { ok = await unlocked(); } catch (e) { } watch(o.on && !ok); return ok; }
+  async function play(force) {
     if (!o.on && !force) return;
-    stop();
+    if (!await check()) { pending = true; return; }
+    pending = false; stop();
     try {
-      wake(); out = master(ctx, o.vol);
+      out = master(ctx, o.vol);
       if (o.tune === 'own' && o.file) {
         const a = audio = new Audio(o.file); let n = o.rep;
         ctx.createMediaElementSource(a).connect(out.in);
@@ -51,8 +60,8 @@ const Snd = (() => {
       } else schedule(ctx, out.in, o.tune, o.rep);
     } catch (e) { }
   }
-  // Браузер дыбысқа тек бірінші басудан кейін рұқсат береді; кез келген басу шырылдап тұрған дыбысты тоқтатады
-  addEventListener('pointerdown', () => { try { wake(); } catch (e) { } stop(); }, true);
-  addEventListener('keydown', () => { try { wake(); } catch (e) { } }, true);
-  return { get: () => o, set, play, stop, master, schedule, LEN };
+  // Бірінші басу бұғатты ашады, күтіп тұрған дыбыс сол сәтте шығады
+  const gesture = async () => { if (ctx && ctx.state === 'running' && !pending) return; if (await check() && pending) play(); };
+  ['pointerup', 'keydown'].forEach(n => addEventListener(n, gesture, true));
+  return { get: () => o, set, play, stop, check, onLock: f => { watch = f; }, master, schedule, LEN };
 })();
