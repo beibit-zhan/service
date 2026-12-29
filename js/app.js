@@ -348,7 +348,15 @@ const A = {
   scope(v) { S.scope = v; render(); }, col(v) { S.col = v; render(); }, new: openForm, bell: openBell, sound: openSound, logout,
   open(v, id) { openT(id); }, close(v, id, b) { b.closest('dialog').close(); }, test() { Snd.play(true); },
   take(v, id) { const t = S.tickets.find(x => x.id === id); if (t) act('take', { id, from: t.assignee }); },
-  status(v) { act('status', { id: S.open, status: v }); },
+  async status(v) {
+    const id = S.open;
+    if (!await act('status', { id, status: v }) || v !== 'done') return;
+    toast(L('tDone'));
+    // Жұмыс бітті: басты бетке қайтамыз. Жіберілмеген хабарлама жазулы тұрса, жоғалмасын деп терезе ашық қалады.
+    const ta = $('drawer').querySelector('textarea');
+    if (S.open !== id || (ta && ta.value.trim())) return;
+    $('drawer').close(); location.hash = ''; scrollTo(0, 0);
+  },
   async del() { if (!S.sure) { S.sure = true; drawDrawer(); $('drawer').querySelector('.del').focus(); return; } if (await act('remove', { id: S.open })) toast(L('tDel')); },
   async push() { const r = await Notification.requestPermission(); toast(L(r === 'granted' ? 'tPush' : 'tNoPush')); $('panel').close(); }
 };
