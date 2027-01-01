@@ -15,7 +15,7 @@ const catName = k => L(k === 'sound' ? 'sound_c' : k);
 const isAdm = () => !!S.me && S.me.role === 'admin';
 const isStaff = () => isAdm() || (!!S.me && S.me.role === 'helper');
 const sysText = c => { if (c.text === 'assign|*') return L('y_assignAll'); const [k, name] = c.text.split('|'); return L('y_' + k) + (name ? `: ${name}` : ''); };
-const siteName = () => CONFIG.NAME[LANG === 'ru' ? 1 : 0];
+const siteName = () => CONFIG.NAME[LANG === 'ru' ? 1 : 0], orgName = () => CONFIG.ORG[LANG === 'ru' ? 1 : 0];
 const langSw = () => `<div class="seg" role="group" aria-label="Тіл / Язык">${['kk', 'ru'].map(l => `<button type="button" data-act="lang" data-v="${l}" aria-pressed="${LANG === l}">${l === 'kk' ? 'Қаз' : 'Рус'}</button>`).join('')}</div>`;
 function ago(ms) {
   const m = Math.max(0, Date.now() - ms) / 6e4;
@@ -152,11 +152,11 @@ function statsHtml() {
 }
 const view = () => location.hash === '#stats' ? 'stats' : location.hash === '#staff' && isAdm() ? 'staff' : 'board';
 function render() {
-  document.documentElement.lang = LANG; document.title = siteName();
+  document.documentElement.lang = LANG; document.title = `${siteName()} – ${orgName()}`;
   $('login').hidden = !!S.me; $('app').hidden = !S.me;
   if (!S.me) return;
   const v = view(), open = S.tickets.filter(t => t.status !== 'done').length, un = events().filter(e => e.at > seen()).length, hadQ = document.activeElement && document.activeElement.id === 'q';
-  $('side').innerHTML = `<div class="logo">${MARK}<span>${esc(siteName())}</span></div>
+  $('side').innerHTML = `<div class="logo">${MARK}<span><small>${esc(orgName())}</small>${esc(siteName())}</span></div>
   <nav><a href="#board" ${v === 'board' ? 'aria-current="page"' : ''}>${ic('list')}${L('tickets')}<b>${open}</b></a><a href="#stats" ${v === 'stats' ? 'aria-current="page"' : ''}>${ic('stat')}${L('stats')}</a>${isAdm() ? `<a href="#staff" ${v === 'staff' ? 'aria-current="page"' : ''}>${ic('team')}${L('staff')}</a>` : ''}</nav>
   <button class="btn new" data-act="new">${ic('plus')}${L('report')}</button>
   <div class="who"><b>${esc(S.me.name)}</b><span>${L(S.me.role)}</span><div class="acts">${isStaff() ? `<button data-act="pass">${L('myPass')}</button>` : ''}<button data-act="logout">${L('logout')}</button></div></div>`;
@@ -301,7 +301,7 @@ function showLogin(mode) {
   const names = `<div class="two">${inp('first', 40, 'autocomplete="given-name"')}${inp('last', 40, 'autocomplete="family-name"')}</div>`;
   const login = inp('loginW', 30, 'autocomplete="username" autocapitalize="none" spellcheck="false"');
   const pass = `<label>${L('password')}<input type="password" name="password" maxlength="100" autocomplete="${reg ? 'new-password' : 'current-password'}" value="${esc(v.password)}"></label>`;
-  $('login').innerHTML = `<form id="lf" novalidate><div class="lh">${MARK}${langSw()}</div><h1>${L(reg ? 'regTitle' : 'loginTitle')}</h1>${reg ? `<p>${L('regD')}</p>` : ''}
+  $('login').innerHTML = `<form id="lf" novalidate><div class="lh">${MARK}${langSw()}</div><div><p class="org">${esc(orgName())}</p><h1>${L(reg ? 'regTitle' : 'loginTitle')}</h1></div>${reg ? `<p>${L('regD')}</p>` : ''}
   ${reg ? '' : `<fieldset class="roles"><legend>${L('whoAre')}</legend>${['teacher', 'staff'].map(r => `<label><input type="radio" name="role" value="${r}" ${mode === r ? 'checked' : ''}><b>${L(r === 'staff' ? 'staffRole' : r)}</b><small>${L(r + 'Sub')}</small></label>`).join('')}</fieldset>`}
   ${reg ? inp('code', 40, 'autocomplete="off" autocapitalize="characters" spellcheck="false"') + names + login + pass + `<p class="hint">${L('regHint')}</p>` : mode === 'staff' ? login + pass : mode === 'teacher' ? `<p>${L('loginDesc')}</p>${names}` : ''}
   <p class="err" id="lerr" role="alert"></p>${mode ? `<button class="btn p">${L(reg ? 'regGo' : 'enter')}</button>` : ''}
